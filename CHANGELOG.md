@@ -5,6 +5,20 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere al [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2026.11.10.0] - 2026-11-10
+
+### 🐛 Corregido
+- **La redacción ya no se queda atascada.** Si se abrían dos redacciones una encima de otra (doble
+  toque en «Reenviar» o «Nuevo mensaje», o un «enviar SMS» desde otra app con la redacción ya
+  abierta), ni atrás ni nada sacaba de ahí: solo quedaba enviar el mensaje. Ahora se ignora el
+  segundo toque y la petición de otra app rellena la redacción que ya estaba abierta.
+- **Se puede salir de un reenvío sin mandarlo.** La pantalla de redacción tiene ahora un botón
+  **Cancelar** junto a «Enviar»: al reenviar o responder se llegaba con el destinatario y el texto ya
+  puestos y parecía que la única salida fuera enviarlo.
+- **Atrás cierra los selectores** («Reenviar a…», «Reenvío automático»…) en lugar de salir de la
+  pantalla dejándolos a medias.
+- **La flecha de atrás se ve en el tema oscuro**: era índigo sobre la barra azul oscuro.
+
 ## [2026.10.15.0] - 2026-10-15
 
 ### ✨ Añadido

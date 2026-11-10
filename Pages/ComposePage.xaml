@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="SMSForwarder.Pages.ComposePage"
@@ -58,13 +58,27 @@
                    HorizontalOptions="End"/>
         </VerticalStackLayout>
 
-        <Button x:Name="SendButton"
-                Grid.Row="2"
-                Text="Enviar"
-                ImageSource="ic_send_w.png"
-                ContentLayout="Left,10"
-                Style="{StaticResource PrimaryButton}"
-                Clicked="OnSendClicked"/>
+        <!-- Cancelar al lado de Enviar: al reenviar o responder se llega aqui con todo relleno, y
+             sin un boton visible parecia que no hubiera mas salida que mandarlo. -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,2*" ColumnSpacing="12">
+            <Button x:Name="CancelButton"
+                    Grid.Column="0"
+                    Text="Cancelar"
+                    ImageSource="{AppThemeBinding Light=ic_close.png, Dark=ic_close_light.png}"
+                    ContentLayout="Left,8"
+                    Style="{StaticResource OutlineButton}"
+                    TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryLight}}"
+                    BorderColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryLight}}"
+                    Clicked="OnCancelClicked"/>
+
+            <Button x:Name="SendButton"
+                    Grid.Column="1"
+                    Text="Enviar"
+                    ImageSource="ic_send_w.png"
+                    ContentLayout="Left,10"
+                    Style="{StaticResource PrimaryButton}"
+                    Clicked="OnSendClicked"/>
+        </Grid>
     </Grid>
 
 </ContentPage>

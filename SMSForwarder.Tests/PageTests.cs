@@ -1,4 +1,4 @@
-using SMSForwarder.Models;
+﻿using SMSForwarder.Models;
 using SMSForwarder.Pages;
 using SMSForwarder.Services;
 
@@ -638,6 +638,40 @@ public sealed class ComposePageTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancel_LeavesWithoutSending()
+    {
+        var page = NewPage();
+        page.ApplyQueryAttributes(new Dictionary<string, object> { ["to"] = "600111222", ["body"] = "reenviado" });
+        await Task.Delay(10);
+
+        Ui.Call(page, "OnCancelClicked", null, EventArgs.Empty);
+        await Ui.Until(() => _h.Navigations.Count == 1);
+
+        Assert.Equal("..", _h.Navigations[0].Route);
+        Assert.Empty(_h.Store.SentNow);
+        Assert.Equal(_h.Localization.GetString("common.cancel"), Ui.Field<Button>(page, "CancelButton").Text);
+    }
+
+    [Fact]
+    public async Task Navigation_IgnoresADoubleTapAndTheSamePageOnTopOfItself()
+    {
+        // Doble toque: la segunda navegacion llega con la primera aun en curso.
+        var gate = new TaskCompletionSource();
+        AppPlatform.GoToHandler = (route, parameters) => { _h.Navigations.Add((route, parameters)); return gate.Task; };
+        var first = AppPlatform.GoToAsync(nameof(ComposePage));
+        await AppPlatform.GoToAsync(nameof(ComposePage));
+        gate.SetResult();
+        await first;
+        Assert.Single(_h.Navigations);
+
+        // Ya en la redaccion, otra redaccion encima no se apila; volver si.
+        _h.CurrentPage = nameof(ComposePage);
+        await AppPlatform.GoToAsync(nameof(ComposePage));
+        await AppPlatform.GoToAsync("..");
+        Assert.Equal(new[] { nameof(ComposePage), ".." }, _h.Navigations.Select(n => n.Route));
+    }
+
+    [Fact]
     public async Task SendFailures_AreShown()
     {
         var page = NewPage();
@@ -897,6 +931,31 @@ public sealed class AboutAndShellTests : IDisposable
         _h.MoveToBackResult = true;
         Assert.True(shell.SendBackButtonPressed());
         Assert.Equal(1, _h.MovedToBack);
+    }
+
+    [Fact]
+    public async Task Shell_Back_ClosesAnOpenDialog_BeforeLeavingThePage()
+    {
+        var shell = (AppShell)((Window)((IApplication)_h.App).CreateWindow(null)).Page!;
+        // La misma capa que pone ModernDialog (no se puede animar sin dispositivo): rejilla con
+        // StyleId fijo y un fondo cuyo toque cierra el dialogo como «Cancelar».
+        var dismissed = 0;
+        var scrim = new BoxView();
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => dismissed++;
+        scrim.GestureRecognizers.Add(tap);
+        var overlay = new Grid { StyleId = "__modernDialogOverlay" };
+        overlay.Children.Add(scrim);
+        var host = new Grid();
+        host.Children.Add(new Label { Text = "detalle" });
+        host.Children.Add(overlay);
+        var page = new ContentPage { Content = host };
+        await shell.Navigation.PushAsync(page);
+
+        Assert.True(shell.SendBackButtonPressed());
+
+        Assert.Equal(1, dismissed);
+        Assert.Same(page, shell.Navigation.NavigationStack.Last());
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.ApplicationModel;
@@ -138,6 +138,9 @@ public sealed class AppHarness : IDisposable
     public ServiceProvider Services { get; }
     public App App { get; }
 
+    /// <summary>Nombre de la pagina visible que ve AppPlatform (null: ninguna).</summary>
+    public string? CurrentPage { get; set; }
+
     public AppHarness(string language = "en-US")
     {
         Directory.CreateDirectory(_folder);
@@ -160,6 +163,7 @@ public sealed class AppHarness : IDisposable
         AppPlatform.ActionSheetHandler = (_, _, _, _) => Task.FromResult(Answers.Count > 0 ? Answers.Dequeue() : null);
         AppPlatform.GoToHandler = (route, parameters) => { Navigations.Add((route, parameters)); return Task.CompletedTask; };
         AppPlatform.MainThreadHandler = action => action();
+        AppPlatform.CurrentPageName = () => CurrentPage;
         AppPlatform.CheckPermission = p => Task.FromResult(Permissions.TryGetValue(p.GetType(), out var s) ? s : PermissionStatus.Granted);
         AppPlatform.RequestPermission = p =>
         {

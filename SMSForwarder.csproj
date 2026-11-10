@@ -16,8 +16,8 @@
     <ApplicationId>com.socratic.smsforwarder</ApplicationId>
 
     <!-- Versions -->
-    <ApplicationDisplayVersion>2026.10.15.0</ApplicationDisplayVersion>
-    <ApplicationVersion>2026101500</ApplicationVersion>
+    <ApplicationDisplayVersion>2026.11.10.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2026111000</ApplicationVersion>
     
     <!-- Accept Android SDK Licenses -->
     <AcceptAndroidSDKLicenses>true</AcceptAndroidSDKLicenses>
@@ -108,6 +108,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\AuthorNotes.cs" Link="AuthorNotes.cs" />
     <Compile Include="..\Shared\ModernDialog.cs" Link="ModernDialog.cs" />
+    <Compile Include="..\Shared\ModernDialogBack.cs" Link="ModernDialogBack.cs" />
     <Compile Include="..\Shared\CrashGuard.cs" Link="CrashGuard.cs" />
   </ItemGroup>
 

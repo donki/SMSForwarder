@@ -51,6 +51,7 @@
     <!-- Piezas comunes (repo sOCShared) que usa la app; no cuentan en la cobertura (coverlet.runsettings). -->
     <Compile Include="..\..\Shared\AuthorNotes.cs" Link="Shared\AuthorNotes.cs" />
     <Compile Include="..\..\Shared\ModernDialog.cs" Link="Shared\ModernDialog.cs" />
+    <Compile Include="..\..\Shared\ModernDialogBack.cs" Link="Shared\ModernDialogBack.cs" />
     <Compile Include="..\..\Shared\CrashGuard.cs" Link="Shared\CrashGuard.cs" />
   </ItemGroup>
 

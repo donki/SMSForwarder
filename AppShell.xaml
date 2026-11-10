@@ -8,7 +8,7 @@
     xmlns:mauiControls="clr-namespace:Microsoft.Maui.Controls;assembly=Microsoft.Maui.Controls"
     Shell.FlyoutBehavior="Flyout"
     Title="SMS Forwarder"
-    Shell.ForegroundColor="{StaticResource Primary}"
+    Shell.ForegroundColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryLight}}"
     Shell.TitleColor="{AppThemeBinding Light={StaticResource TextPrimaryLight}, Dark={StaticResource TextPrimaryDark}}"
     Shell.UnselectedColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource TextSecondaryDark}}"
     Shell.DisabledColor="{StaticResource SeparatorLight}"

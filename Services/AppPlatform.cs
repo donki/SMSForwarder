@@ -70,9 +70,36 @@ namespace SMSForwarder
         public static Task<string?> ActionSheetAsync(Page page, string? title, string cancel, params string[] options) =>
             ActionSheetHandler(page, title, cancel, options);
 
-        public static Task GoToAsync(string route) => GoToHandler(route, null);
+        /// <summary>
+        /// Nombre de la pagina visible, para no apilarla dos veces. Las pruebas lo cambian.
+        /// </summary>
+        public static Func<string?> CurrentPageName { get; set; } = () => Shell.Current?.CurrentPage?.GetType().Name;
 
-        public static Task GoToAsync(string route, IDictionary<string, object> parameters) => GoToHandler(route, parameters);
+        private static int _navigating;
+
+        public static Task GoToAsync(string route) => NavigateAsync(route, null);
+
+        public static Task GoToAsync(string route, IDictionary<string, object> parameters) => NavigateAsync(route, parameters);
+
+        /// <summary>
+        /// Una sola navegacion a la vez y nunca la misma pantalla encima de si misma. Con dos
+        /// redacciones apiladas (doble toque en «Reenviar», o una peticion de otra app con la
+        /// redaccion ya abierta) el Shell se quedaba atascado: ni atras ni «Cancelar» salian y
+        /// solo quedaba enviar el mensaje (aviso de Josep, 2026-11-10).
+        /// </summary>
+        private static async Task NavigateAsync(string route, IDictionary<string, object>? parameters)
+        {
+            if (route != ".." && CurrentPageName() == route) return;
+            if (Interlocked.Exchange(ref _navigating, 1) == 1) return;
+            try
+            {
+                await GoToHandler(route, parameters);
+            }
+            finally
+            {
+                Volatile.Write(ref _navigating, 0);
+            }
+        }
 
         public static void BeginInvokeOnMainThread(Action action) => MainThreadHandler(action);
 

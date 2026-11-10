@@ -144,7 +144,15 @@ namespace SMSForwarder
                     if (!string.IsNullOrWhiteSpace(to)) parameters["to"] = to;
                     if (!string.IsNullOrEmpty(body)) parameters["body"] = body;
 
-                    await Shell.Current.GoToAsync(nameof(Pages.ComposePage), parameters);
+                    // Con la redaccion ya abierta se rellena esa: apilar otra encima dejaba el
+                    // Shell atascado (ni atras ni «Cancelar» salian).
+                    if (Shell.Current.CurrentPage is Pages.ComposePage open)
+                    {
+                        open.ApplyQueryAttributes(parameters);
+                        return;
+                    }
+
+                    await AppPlatform.GoToAsync(nameof(Pages.ComposePage), parameters);
                 }
                 catch (Exception ex)
                 {

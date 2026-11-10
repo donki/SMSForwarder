@@ -36,6 +36,10 @@ namespace SMSForwarder
         /// </summary>
         protected override bool OnBackButtonPressed()
         {
+            // Un dialogo abierto (p. ej. «Reenviar a...») se cierra antes que nada: es una capa
+            // dentro de la pagina y, sin esto, atras salia de la pantalla dejandolo a medias.
+            if (SocShared.ModernDialogBack.TryDismiss(CurrentPage))
+                return true;
             if (FlyoutIsPresented)
             {
                 FlyoutIsPresented = false;

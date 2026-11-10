@@ -66,6 +66,22 @@ namespace SMSForwarder.Pages
 
         private void OnBodyTextChanged(object? sender, TextChangedEventArgs e) => UpdateCounter();
 
+        /// <summary>
+        /// Sale sin enviar nada. Al reenviar o responder se llega con el destinatario y el texto ya
+        /// puestos, y sin este boton parecia que la unica salida fuera mandarlo.
+        /// </summary>
+        private async void OnCancelClicked(object? sender, EventArgs e)
+        {
+            try
+            {
+                await AppPlatform.GoToAsync("..");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Compose] Cancel: {ex.Message}");
+            }
+        }
+
         private async void OnSendClicked(object? sender, EventArgs e)
         {
             var address = (ToEntry.Text ?? "").Trim();
@@ -176,6 +192,7 @@ namespace SMSForwarder.Pages
             ToLabel.Text = _localization.GetString("compose.to");
             BodyLabel.Text = _localization.GetString("compose.body");
             SendButton.Text = _localization.GetString("compose.send");
+            CancelButton.Text = _localization.GetString("common.cancel");
             ToEntry.Placeholder = _localization.GetString("main.placeholder");
             BodyEditor.Placeholder = _localization.GetString("compose.body_placeholder");
         }
