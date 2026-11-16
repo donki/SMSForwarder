@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere al [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2026.11.16.0] - 2026-11-16
+
+### 🐛 Corregido
+- **Las pestañas del buzón ya no parten la palabra** («Entra/da», «Envia/dos») con la letra del
+  sistema en grande. Cada pestaña va en una sola línea y a su ancho natural; si las dos no caben,
+  la tira se desplaza en horizontal en vez de cortar o partir la palabra.
+
 ## [2026.11.12.0] - 2026-11-12
 
 ### 🐛 Corregido

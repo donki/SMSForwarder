@@ -200,6 +200,36 @@ public sealed class MessagesPageTests : IDisposable
         Assert.Equal("Mensajes", page.Title);
     }
 
+    [Theory]
+    [InlineData("es-ES")]
+    [InlineData("en-US")]
+    public async Task Tabs_NeverWrapMidWord_AtLargeFontScale(string language)
+    {
+        // 2026-09-28, Xiaomi con la letra al 145 %: «Entra/da» y «Envia/dos». Las pestanas van en
+        // una sola linea, a su ancho natural, dentro de una tira que se desplaza si no caben.
+        _h.Localization.SetLanguage(language);
+        var page = await OpenAsync();
+        var inbox = Ui.Field<Button>(page, "InboxButton");
+        var sent = Ui.Field<Button>(page, "SentButton");
+
+        var scroll = Ui.Field<ScrollView>(page, "TabsScroll");
+        Assert.Equal(ScrollOrientation.Horizontal, scroll.Orientation);
+        var strip = Assert.IsType<HorizontalStackLayout>(scroll.Content);
+        Assert.Same(strip, inbox.Parent);
+        Assert.Same(strip, sent.Parent);
+
+        foreach (var showSent in new[] { false, true, false })
+        {
+            // El estilo (relleno o de contorno) trae WordWrap; el valor local tiene que ganar.
+            Ui.Call(page, showSent ? "OnSentClicked" : "OnInboxClicked", null, EventArgs.Empty);
+            await Task.Delay(10);
+            Assert.Equal(LineBreakMode.NoWrap, inbox.LineBreakMode);
+            Assert.Equal(LineBreakMode.NoWrap, sent.LineBreakMode);
+            Assert.Equal(_h.Localization.GetString("messages.inbox"), inbox.Text);
+            Assert.Equal(_h.Localization.GetString("messages.sent"), sent.Text);
+        }
+    }
+
     [Fact]
     public async Task WithoutPermission_TheListIsEmpty_AndErrorsAreShown()
     {
