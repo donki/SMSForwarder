@@ -6,6 +6,23 @@
              x:Name="PageRoot"
              Title="Mensajes">
 
+    <!-- Seleccion multiple y actualizar, en la barra superior (iconos; el texto es para el lector
+         de pantalla y el menu de desbordamiento). Dejan la fila de las bandejas para ellas solas. -->
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="SelectModeItem"
+                     Text="Seleccionar"
+                     IconImageSource="ic_select.png"
+                     Order="Primary"
+                     Priority="0"
+                     Clicked="OnSelectModeClicked"/>
+        <ToolbarItem x:Name="RefreshItem"
+                     Text="Actualizar"
+                     IconImageSource="ic_refresh.png"
+                     Order="Primary"
+                     Priority="1"
+                     Clicked="OnRefreshClicked"/>
+    </ContentPage.ToolbarItems>
+
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,16,16,12" RowSpacing="12">
 
         <!-- Cabecera: aviso de app por defecto + selector de bandeja -->
@@ -33,49 +50,37 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <!-- Cada bandeja con su icono y su palabra, en una sola linea y a su ancho natural.
-                     Antes eran dos columnas de media fila cada una: con la letra del sistema al
-                     145 % la palabra no cabia y Android la partia por la mitad («Entra/da»,
-                     «Envia/dos»; 2026-09-28). Ahora la palabra nunca se parte ni se recorta: si las
-                     dos pestanas no caben, la tira se desplaza en horizontal. El icono lo cambia el
-                     code-behind al cambiar de estilo (blanco cuando el boton va relleno); el estilo
-                     trae LineBreakMode=WordWrap, por eso NoWrap va aqui, como valor local. -->
-                <ScrollView x:Name="TabsScroll"
-                            Grid.Column="0"
-                            Orientation="Horizontal"
-                            HorizontalScrollBarVisibility="Never"
-                            VerticalOptions="Center">
-                    <HorizontalStackLayout x:Name="TabsStrip" Spacing="8">
-                        <Button x:Name="InboxButton"
-                                Text="Entrada"
-                                FontSize="14"
-                                LineBreakMode="NoWrap"
-                                Padding="12,8"
-                                ImageSource="ic_inbox_w.png"
-                                ContentLayout="Left,6"
-                                Clicked="OnInboxClicked"/>
-                        <Button x:Name="SentButton"
-                                Text="Enviados"
-                                FontSize="14"
-                                LineBreakMode="NoWrap"
-                                Padding="12,8"
-                                ImageSource="ic_outbox.png"
-                                ContentLayout="Left,6"
-                                Clicked="OnSentClicked"/>
-                    </HorizontalStackLayout>
-                </ScrollView>
-                <!-- Entrar y salir del modo de seleccion multiple -->
-                <ImageButton x:Name="SelectModeButton"
-                             Grid.Column="1"
-                             Source="ic_select.png"
-                             Style="{StaticResource IconButton}"
-                             Clicked="OnSelectModeClicked"/>
-                <ImageButton x:Name="RefreshButton"
-                             Grid.Column="2"
-                             Source="ic_refresh.png"
-                             Style="{StaticResource IconButton}"
-                             Clicked="OnRefreshClicked"/>
+            <!-- Las dos bandejas a partes iguales, a toda la fila, en una sola linea. Antes
+                 compartian fila con Seleccionar y Actualizar: con la letra del sistema al 145 %
+                 Android partia la palabra («Entra/da», «Envia/dos»; 2026-09-28) y, con una tira
+                 desplazable, la segunda quedaba cortada («Envia»; 2026-11-16). Esos dos botones
+                 estan ahora en la barra superior. Si aun asi la palabra no cabe (letra muy
+                 grande), el code-behind reduce el tamano de letra de las dos (TabFontFitter): ni
+                 se parte ni se recorta. El icono lo cambia el code-behind al cambiar de estilo
+                 (blanco cuando el boton va relleno); el estilo trae LineBreakMode=WordWrap, por
+                 eso NoWrap va aqui, como valor local. -->
+            <Grid x:Name="TabsGrid"
+                  ColumnDefinitions="*,*"
+                  ColumnSpacing="8"
+                  SizeChanged="OnTabsSizeChanged">
+                <Button x:Name="InboxButton"
+                        Grid.Column="0"
+                        Text="Entrada"
+                        FontSize="14"
+                        LineBreakMode="NoWrap"
+                        Padding="10,8"
+                        ImageSource="ic_inbox_w.png"
+                        ContentLayout="Left,6"
+                        Clicked="OnInboxClicked"/>
+                <Button x:Name="SentButton"
+                        Grid.Column="1"
+                        Text="Enviados"
+                        FontSize="14"
+                        LineBreakMode="NoWrap"
+                        Padding="10,8"
+                        ImageSource="ic_outbox.png"
+                        ContentLayout="Left,6"
+                        Clicked="OnSentClicked"/>
             </Grid>
         </VerticalStackLayout>
 

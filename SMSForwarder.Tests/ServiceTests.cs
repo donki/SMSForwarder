@@ -301,3 +301,42 @@ public class DefaultRolePromptTests
         await DefaultRolePrompt.Done;
     }
 }
+
+public sealed class TabFontFitterTests
+{
+    // Ancho de una palabra que crece con la letra: 6 por punto, mas 40 de icono y relleno.
+    private static double Word(double size) => 40 + 6 * size;
+
+    [Fact]
+    public void Fits_KeepsTheDesignSize()
+        => Assert.Equal(14, TabFontFitter.Fit(14, Word(14), Word));
+
+    [Fact]
+    public void TooWide_ShrinksUntilItFits()
+    {
+        var size = TabFontFitter.Fit(14, 110, Word);
+        Assert.True(Word(size) <= 110);
+        Assert.True(Word(size + TabFontFitter.Step) > 110);   // la mayor que cabe
+        Assert.Equal(11.5, size);
+    }
+
+    [Fact]
+    public void NeverBelowTheMinimum()
+        => Assert.Equal(TabFontFitter.MinFontSize, TabFontFitter.Fit(14, 10, Word));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void UnknownWidth_KeepsTheDesignSize(double available)
+        => Assert.Equal(14, TabFontFitter.Fit(14, available, Word));
+
+    [Fact]
+    public void CannotMeasure_KeepsTheDesignSize()
+        => Assert.Equal(14, TabFontFitter.Fit(14, 50, _ => 0));
+
+    [Fact]
+    public void NullMeasure_Throws()
+        => Assert.Throws<ArgumentNullException>(() => TabFontFitter.Fit(14, 50, null!));
+}

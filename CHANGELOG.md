@@ -5,6 +5,17 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere al [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2026.11.16.1] - 2026-11-16
+
+### 🐛 Corregido
+- **La pestaña «Enviados» ya no queda cortada** con la letra grande. Las dos bandejas ocupan
+  ahora toda la fila a partes iguales y en una sola línea; si aun así la palabra no cabe, la
+  letra de las dos pestañas se reduce lo justo, sin partirla ni recortarla.
+
+### 🔄 Cambiado
+- **Seleccionar y Actualizar pasan a la barra superior** del buzón, como iconos, para dejar la
+  fila de las bandejas para ellas solas.
+
 ## [2026.11.16.0] - 2026-11-16
 
 ### 🐛 Corregido

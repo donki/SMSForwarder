@@ -369,6 +369,57 @@ namespace SMSForwarder.Pages
             SentButton.ImageSource = _showingInbox ? "ic_outbox.png" : "ic_outbox_w.png";
         }
 
+        // ---------------------------------------------------------- pestanas
+
+        /// <summary>Tamano de letra de diseno de las pestanas (el del XAML).</summary>
+        private const double TabFontSize = 14;
+        private bool _fittingTabs;
+        private double _tabsFittedForWidth = -1;
+
+        private void OnTabsSizeChanged(object? sender, EventArgs e)
+        {
+            if (Math.Abs(TabsGrid.Width - _tabsFittedForWidth) > 0.5)
+                FitTabFont();
+        }
+
+        /// <summary>
+        /// Las dos pestanas van a media fila y en una linea: si con la letra del sistema la palabra
+        /// no cabe, se baja la letra de las dos (igual en ambas) en vez de partirla o recortarla.
+        /// Se mide en negrita, que es como va la pestana elegida, para que no cambie al alternar.
+        /// </summary>
+        private void FitTabFont()
+        {
+            var width = TabsGrid.Width;
+            if (_fittingTabs || width <= 0) return;
+            _fittingTabs = true;
+            try
+            {
+                _tabsFittedForWidth = width;
+                var available = (width - TabsGrid.ColumnSpacing) / 2;
+                InboxButton.FontAttributes = FontAttributes.Bold;
+                SentButton.FontAttributes = FontAttributes.Bold;
+                var fitted = TabFontFitter.Fit(TabFontSize, available, size =>
+                {
+                    InboxButton.FontSize = size;
+                    SentButton.FontSize = size;
+                    return Math.Max(NaturalWidth(InboxButton), NaturalWidth(SentButton));
+                });
+                InboxButton.FontSize = fitted;
+                SentButton.FontSize = fitted;
+            }
+            finally
+            {
+                // Vuelve la negrita que diga el estilo (solo la pestana elegida).
+                InboxButton.ClearValue(Button.FontAttributesProperty);
+                SentButton.ClearValue(Button.FontAttributesProperty);
+                _fittingTabs = false;
+            }
+        }
+
+        /// <summary>Ancho del boton en una sola linea, sin limite. Sin handler (pruebas): 0.</summary>
+        private static double NaturalWidth(Button button)
+            => button.Handler is null ? 0 : button.Measure(double.PositiveInfinity, double.PositiveInfinity).Width;
+
         private static Style? LookupStyle(string key)
             => Application.Current?.Resources.TryGetValue(key, out var s) == true ? s as Style : null;
 
@@ -380,6 +431,9 @@ namespace SMSForwarder.Pages
             Title = _localization.GetString("messages.title");
             InboxButton.Text = _localization.GetString("messages.inbox");
             SentButton.Text = _localization.GetString("messages.sent");
+            SelectModeItem.Text = _localization.GetString("messages.select_mode");
+            RefreshItem.Text = _localization.GetString("messages.refresh");
+            FitTabFont();   // otra palabra, otro ancho
             ComposeButton.Text = _localization.GetString("messages.compose");
             DefaultAppTitle.Text = _localization.GetString("messages.default_title");
             DefaultAppText.Text = _localization.GetString("messages.default_text");

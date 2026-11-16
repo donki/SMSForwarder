@@ -203,20 +203,27 @@ public sealed class MessagesPageTests : IDisposable
     [Theory]
     [InlineData("es-ES")]
     [InlineData("en-US")]
-    public async Task Tabs_NeverWrapMidWord_AtLargeFontScale(string language)
+    public async Task Tabs_ShareTheRow_InOneLine_AndToolbarHasSelectAndRefresh(string language)
     {
-        // 2026-09-28, Xiaomi con la letra al 145 %: «Entra/da» y «Envia/dos». Las pestanas van en
-        // una sola linea, a su ancho natural, dentro de una tira que se desplaza si no caben.
+        // 2026-09-28, Xiaomi con la letra al 145 %: «Entra/da» y «Envia/dos»; 2026-11-16, con una
+        // tira desplazable, «Envia» cortada. Las dos pestanas van a media fila cada una, solas en
+        // su fila y en una linea; Seleccionar y Actualizar pasan a la barra superior.
         _h.Localization.SetLanguage(language);
         var page = await OpenAsync();
         var inbox = Ui.Field<Button>(page, "InboxButton");
         var sent = Ui.Field<Button>(page, "SentButton");
 
-        var scroll = Ui.Field<ScrollView>(page, "TabsScroll");
-        Assert.Equal(ScrollOrientation.Horizontal, scroll.Orientation);
-        var strip = Assert.IsType<HorizontalStackLayout>(scroll.Content);
-        Assert.Same(strip, inbox.Parent);
-        Assert.Same(strip, sent.Parent);
+        var grid = Ui.Field<Grid>(page, "TabsGrid");
+        Assert.Equal(2, grid.ColumnDefinitions.Count);
+        Assert.All(grid.ColumnDefinitions, c => Assert.Equal(GridLength.Star, c.Width));
+        Assert.Equal(new IView[] { inbox, sent }, grid.Children.ToArray());
+        Assert.Equal(0, Grid.GetColumn(inbox));
+        Assert.Equal(1, Grid.GetColumn(sent));
+
+        Assert.Equal(new[] { "ic_select.png", "ic_refresh.png" },
+            page.ToolbarItems.Select(t => ((FileImageSource)t.IconImageSource).File));
+        Assert.Equal(new[] { _h.Localization.GetString("messages.select_mode"), _h.Localization.GetString("messages.refresh") },
+            page.ToolbarItems.Select(t => t.Text));
 
         foreach (var showSent in new[] { false, true, false })
         {
@@ -227,7 +234,14 @@ public sealed class MessagesPageTests : IDisposable
             Assert.Equal(LineBreakMode.NoWrap, sent.LineBreakMode);
             Assert.Equal(_h.Localization.GetString("messages.inbox"), inbox.Text);
             Assert.Equal(_h.Localization.GetString("messages.sent"), sent.Text);
+            // Sin dispositivo no se puede medir: se queda el tamano de diseno.
+            Assert.Equal(14, inbox.FontSize);
+            Assert.Equal(14, sent.FontSize);
         }
+
+        // Los botones de la barra siguen haciendo lo suyo.
+        Ui.Call(page, "OnSelectModeClicked", page.ToolbarItems[0], EventArgs.Empty);
+        Assert.True(page.IsSelecting);
     }
 
     [Fact]

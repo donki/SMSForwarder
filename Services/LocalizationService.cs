@@ -125,6 +125,8 @@ namespace SMSForwarder.Services
                 { "messages.forward_body", "De: {0}\n{1}" },
                 { "messages.delete_selected", "Eliminar" },
                 { "messages.delete_selected_count", "Eliminar ({0})" },
+                { "messages.select_mode", "Seleccionar" },
+                { "messages.refresh", "Actualizar" },
                 { "messages.confirm_delete_many", "\u00bfEliminar {0} mensajes del tel\u00e9fono?" },
                 { "messages.delete_partial", "Se han borrado {0} de {1}." },
 
@@ -327,6 +329,8 @@ namespace SMSForwarder.Services
                 { "messages.forward_body", "From: {0}\n{1}" },
                 { "messages.delete_selected", "Delete" },
                 { "messages.delete_selected_count", "Delete ({0})" },
+                { "messages.select_mode", "Select" },
+                { "messages.refresh", "Refresh" },
                 { "messages.confirm_delete_many", "Delete {0} messages from the phone?" },
                 { "messages.delete_partial", "{0} of {1} messages were deleted." },
 
