@@ -638,6 +638,26 @@ public sealed class ComposePageTests : IDisposable
     }
 
     [Fact]
+    public async Task Send_ThenNavigationFails_StillSaysSent()
+    {
+        // 2026-11-12: «Ambiguous routes matched» al volver con ".." salia como «no se pudo enviar»
+        // cuando el SMS ya habia salido.
+        var page = NewPage();
+        var tried = false;
+        AppPlatform.GoToHandler = (route, parameters) => { tried = true; throw new ArgumentException("Ambiguous routes matched"); };
+        Ui.Field<Entry>(page, "ToEntry").Text = "600111222";
+        Ui.Field<Editor>(page, "BodyEditor").Text = "hola";
+
+        Ui.Call(page, "OnSendClicked", null, EventArgs.Empty);
+        await Ui.Until(() => tried);
+        await Task.Delay(10);
+
+        Assert.Equal(("600111222", "hola"), _h.Store.SentNow[0]);
+        Assert.Equal(new[] { _h.Localization.GetString("compose.sent") }, _h.Alerts.Select(a => a.Message));
+        Assert.True(Ui.Field<Button>(page, "SendButton").IsEnabled);
+    }
+
+    [Fact]
     public async Task Cancel_LeavesWithoutSending()
     {
         var page = NewPage();

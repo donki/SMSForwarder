@@ -5,6 +5,18 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere al [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2026.11.12.0] - 2026-11-12
+
+### 🐛 Corregido
+- **Responder o reenviar desde un mensaje ya no da «Ambiguous routes matched».** Al enviar (o
+  cancelar) desde la redacción abierta desde el detalle de un mensaje, la vuelta al buzón fallaba
+  porque Mensajes, Diagnósticos y Acerca de estaban registradas dos veces como ruta.
+- **Ya no dice «no se pudo enviar» cuando el SMS sí ha salido**: si algo falla al volver después de
+  enviar, solo se avisa de que se ha enviado.
+- **La casilla del mensaje crece al escribir** en vez de quedarse en una sola línea; si el texto ya
+  no cabe, se desplaza.
+- **«Cancelar» ya no se parte en dos líneas** («Canc / el») con la letra grande.
+
 ## [2026.11.10.0] - 2026-11-10
 
 ### 🐛 Corregido

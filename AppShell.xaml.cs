@@ -11,9 +11,10 @@ namespace SMSForwarder
         {
             InitializeComponent();
 
-            Routing.RegisterRoute(nameof(DiagnosticsPage), typeof(DiagnosticsPage));
-            Routing.RegisterRoute(nameof(AboutPage), typeof(AboutPage));
-            Routing.RegisterRoute(nameof(MessagesPage), typeof(MessagesPage));
+            // Solo las pantallas apiladas. Mensajes, Diagnosticos y Acerca de ya tienen su ruta en el
+            // ShellContent de AppShell.xaml: registrarlas tambien aqui hacia ambigua la ruta al volver
+            // con ".." desde Redactar (Mensajes > Detalle > Redactar > Enviar) y el envio daba
+            // «Ambiguous routes matched for ... MessagesPage/MessageDetailPage» (2026-11-12).
             Routing.RegisterRoute(nameof(ComposePage), typeof(ComposePage));
             Routing.RegisterRoute(nameof(MessageDetailPage), typeof(MessageDetailPage));
             Routing.RegisterRoute(nameof(DestinationPage), typeof(DestinationPage));

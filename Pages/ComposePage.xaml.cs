@@ -125,7 +125,15 @@ namespace SMSForwarder.Pages
                         _localization.GetString("common.success"),
                         _localization.GetString("compose.sent"),
                         _localization.GetString("common.ok"));
-                    await AppPlatform.GoToAsync("..");
+                    // El SMS ya ha salido: si falla la vuelta atras no se puede decir que no se envio.
+                    try
+                    {
+                        await AppPlatform.GoToAsync("..");
+                    }
+                    catch (Exception navEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[Compose] Volver tras enviar: {navEx.Message}");
+                    }
                 }
                 else
                 {
