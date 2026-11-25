@@ -5,6 +5,26 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere al [Versionado Semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+### 🧪 Pruebas
+- **Cobertura de toda la app del 68,7 al 90,3 %** (2711 de 3002 líneas ejecutables, medida común
+  de la constitución General §8.6) con **266 pruebas** (antes 152). Lo que hacía el código de
+  Android sin depender de él pasa a `Services/` con sus pruebas: el reenvío (duplicados, destinos,
+  reglas, envío a cada número), los receptores de SMS (juntar los trozos; guardar, avisar y
+  reenviar por separado), el proveedor de SMS, el rol de app predeterminada, el orden de lo que se
+  pide al arrancar, la redacción que llega de otras apps, la respuesta rápida a una llamada, el
+  selector de contactos, el aviso de SMS nuevo y los ajustes de inicio automático y batería de cada
+  fabricante. En `Platforms/Android` quedan solo las llamadas a Android. El reenvío hace lo mismo
+  que antes.
+- `SMSForwarder.Tests/cobertura.ps1` usa el script común `Mobile/Shared/cobertura-app.py`
+  (`-Detalle` para las cifras de cada fichero).
+
+### 🔄 Cambiado
+- El fabricante del teléfono se compara sin depender del idioma del sistema (con el turco,
+  «XIAOMI» en minúsculas no daba «xiaomi»); Diagnósticos lo lee del mismo sitio que los ajustes.
+- Fuera la clase de permiso `BroadCastSms`, que no usaba nadie.
+
 ## [2026.11.16.1] - 2026-11-16
 
 ### 🐛 Corregido

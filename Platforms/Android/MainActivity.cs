@@ -4,6 +4,7 @@ using Android.Content.PM;
 using Android.OS;
 using AndroidX.Core.View;
 using SMSForwarder.Platforms.Android;
+using SMSForwarder.Services;
 using AndroidView = Android.Views.View;
 
 namespace SMSForwarder
@@ -16,41 +17,6 @@ namespace SMSForwarder
         private SmsReceiver smsReceiver;
         private IntentFilter intentFilter_SMS_RECEIVED;
 
-
-        private void CheckAndRequestAutostart()
-        {
-            Context context = Platform.AppContext;
-            //AutostartHelper.OpenAutostartSettings(context);
-        }
-        public async Task<bool> SolicitarPermisosAsync()
-        {
-            try
-            {
-                // Solicitar permiso para recibir SMS
-                var statusReceiveSms = await Permissions.RequestAsync<SmsPermissions.ReceiveSms>();
-                if (statusReceiveSms != PermissionStatus.Granted)
-                {
-                    Console.WriteLine("Permiso RECEIVE_SMS no otorgado.");
-                    return false;
-                }
-
-                // Solicitar permiso para enviar SMS
-                var statusSendSms = await Permissions.RequestAsync<SmsPermissions.SendSms>();
-                if (statusSendSms != PermissionStatus.Granted)
-                {
-                    Console.WriteLine("Permiso SEND_SMS no otorgado.");
-                    return false;
-                }
-
-                Console.WriteLine("Todos los permisos fueron otorgados.");
-                return true;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error al solicitar permisos: {ex.Message}");
-                return false;
-            }
-        }
         protected override async void OnCreate(Bundle savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
@@ -66,57 +32,22 @@ namespace SMSForwarder
             };
             smsReceiver = new SmsReceiver();
 
-            // Politica de Play para apps que son gestor por defecto: el dialogo de "app de SMS
-            // predeterminada" tiene que salir ANTES que cualquier permiso en tiempo de ejecucion.
-            // Siendo la app por defecto, Android concede los permisos de SMS sin preguntar.
-            try
-            {
-                var store = new MessageStore();
-                if (store.CanBeDefault && !MessageStore.IsAppDefault(this))
-                    await MessageStore.RequestDefaultAsync(this);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error al pedir el rol de app de SMS por defecto: {ex.Message}");
-            }
-            finally
-            {
-                SMSForwarder.Services.DefaultRolePrompt.MarkDone();
-            }
-
-            // Permiso de notificaciones (Android 13+) para avisar de SMS entrantes. No bloquea.
-            try
-            {
-                if ((int)Build.VERSION.SdkInt >= 33)
-                    await Permissions.RequestAsync<Permissions.PostNotifications>();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Permiso de notificaciones no concedido: {ex.Message}");
-            }
-
-            // Solicitar permisos y registrar el receptor solo si se obtienen
-            bool permisosOtorgados = await SolicitarPermisosAsync();
-            if (permisosOtorgados)
-            {
-                try
-                {
-                    RegisterReceiver(smsReceiver, intentFilter_SMS_RECEIVED);
-                    Console.WriteLine("SmsReceiver registrado correctamente.");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Error al registrar SmsReceiver: {ex.Message}");
-                }
-            }
-            else
-            {
-                Console.WriteLine("No se registró SmsReceiver por falta de permisos.");
-            }
-
-            CheckAndRequestAutostart();
+            // Rol de SMS, notificaciones, permisos de SMS y receptor, en ese orden (StartupFlow).
+            await StartupFlow.RunAsync(new StartupHost(this));
         }
 
+        /// <summary>Lo que pide el arranque, contestado por Android.</summary>
+        private sealed class StartupHost(MainActivity activity) : IStartupHost
+        {
+            public bool CanBeDefault => new MessageStore().CanBeDefault;
+            public bool IsDefault => MessageStore.IsAppDefault(activity);
+            public Task RequestDefaultAsync() => MessageStore.RequestDefaultAsync(activity);
+            public int SdkInt => (int)Build.VERSION.SdkInt;
+            public Task RequestNotificationsAsync() => Permissions.RequestAsync<Permissions.PostNotifications>();
+            public Task<PermissionStatus> RequestReceiveSmsAsync() => Permissions.RequestAsync<SmsPermissions.ReceiveSms>();
+            public Task<PermissionStatus> RequestSendSmsAsync() => Permissions.RequestAsync<SmsPermissions.SendSms>();
+            public void RegisterSmsReceiver() => activity.RegisterReceiver(activity.smsReceiver, activity.intentFilter_SMS_RECEIVED);
+        }
 
         protected override void OnResume()
         {
@@ -124,41 +55,7 @@ namespace SMSForwarder
 
             // Peticion externa de "enviar mensaje" (ver ComposeSmsActivity): ya hay UI, se abre
             // la pantalla de redaccion con el destinatario y el texto que traia el intent.
-            TryHandlePendingCompose();
-        }
-
-        private static void TryHandlePendingCompose()
-        {
-            if (!PendingCompose.TryTake(out var to, out var body)) return;
-
-            MainThread.BeginInvokeOnMainThread(async () =>
-            {
-                try
-                {
-                    // En arranque en frio Shell tarda un instante en existir.
-                    for (var i = 0; i < 20 && Shell.Current is null; i++)
-                        await Task.Delay(100);
-                    if (Shell.Current is null) return;
-
-                    var parameters = new ShellNavigationQueryParameters();
-                    if (!string.IsNullOrWhiteSpace(to)) parameters["to"] = to;
-                    if (!string.IsNullOrEmpty(body)) parameters["body"] = body;
-
-                    // Con la redaccion ya abierta se rellena esa: apilar otra encima dejaba el
-                    // Shell atascado (ni atras ni «Cancelar» salian).
-                    if (Shell.Current.CurrentPage is Pages.ComposePage open)
-                    {
-                        open.ApplyQueryAttributes(parameters);
-                        return;
-                    }
-
-                    await AppPlatform.GoToAsync(nameof(Pages.ComposePage), parameters);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Error al abrir la redaccion de mensaje: {ex.Message}");
-                }
-            });
+            ComposeRequest.OpenPending();
         }
 
         protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
@@ -235,4 +132,3 @@ namespace SMSForwarder
         }
     }
 }
-

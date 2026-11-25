@@ -26,39 +26,12 @@ namespace SMSForwarder.Platforms.Android
 
         public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
         {
-            try
-            {
-                var address = ComposeSmsActivity.ExtractRecipient(intent);
-                var body = intent?.GetStringExtra(Intent.ExtraText);
-
-                if (!string.IsNullOrWhiteSpace(address) && !string.IsNullOrEmpty(body))
-                {
-                    // Sin bloquear el hilo del servicio: el envio y la escritura en Enviados
-                    // ocurren en segundo plano y el servicio se detiene al terminar.
-                    _ = Task.Run(async () =>
-                    {
-                        try
-                        {
-                            await new MessageStore().SendAsync(address!, body!);
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"[QuickReply] send: {ex.Message}");
-                        }
-                        finally
-                        {
-                            StopSelf(startId);
-                        }
-                    });
-                    return StartCommandResult.NotSticky;
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[QuickReply] {ex.Message}");
-            }
-
-            StopSelf(startId);
+            // Sin bloquear el hilo del servicio: el envio y la escritura en Enviados ocurren en
+            // segundo plano y el servicio se detiene al terminar (ComposeRequest.QuickReply).
+            SMSForwarder.Services.ComposeRequest.QuickReply(
+                () => (ComposeSmsActivity.ExtractRecipient(intent), intent?.GetStringExtra(Intent.ExtraText)),
+                (address, body) => new MessageStore().SendAsync(address, body),
+                () => StopSelf(startId));
             return StartCommandResult.NotSticky;
         }
     }

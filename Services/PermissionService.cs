@@ -122,7 +122,7 @@ namespace SMSForwarder.Services
         {
             try
             {
-                var manufacturer = GetManufacturer().ToLower();
+                var manufacturer = GetManufacturer().ToLowerInvariant();
                 string message = T("perm.autostart_prefix");
 
                 switch (manufacturer)
@@ -163,14 +163,8 @@ namespace SMSForwarder.Services
             }
         }
 
-        private string GetManufacturer()
-        {
-#if ANDROID
-            return Android.OS.Build.Manufacturer ?? "unknown";
-#else
-            return "unknown";
-#endif
-        }
+        // El fabricante lo da el dispositivo (Build.Manufacturer en Android); fuera de Android, ninguno.
+        private static string GetManufacturer() => SmsPermissions.Device?.Manufacturer ?? "unknown";
 
         public async Task<bool> CheckBatteryOptimizationStatusAsync()
         {

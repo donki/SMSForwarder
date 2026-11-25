@@ -32,23 +32,26 @@ namespace SMSForwarder.Services
             var phonesJson = ForwardDestinations.ToPhonesJson(Items);
             Preferences.Default.Set(ForwardDestinations.DestinationsKey, destinationsJson);
             Preferences.Default.Set(ForwardDestinations.PhonesKey, phonesJson);
-#if ANDROID
+            if (WriteNative is not { } write) return;
             try
             {
-                var context = global::Android.App.Application.Context;
-                var prefs = context.GetSharedPreferences($"{context.PackageName}_preferences", global::Android.Content.FileCreationMode.Private);
-                var editor = prefs?.Edit();
-                editor?.PutString(ForwardDestinations.DestinationsKey, destinationsJson);
-                editor?.PutString(ForwardDestinations.PhonesKey, phonesJson);
-                editor?.Apply();
+                write(destinationsJson, phonesJson);
                 logging?.LogInfo($"Destinos guardados: {Items.Count}");
             }
             catch (Exception ex)
             {
                 logging?.LogError($"Error al guardar en preferencias de Android: {ex.Message}");
             }
-#endif
         }
+
+        /// <summary>
+        /// Escribe las dos claves (destinos, numeros) en las preferencias nativas de Android, que lee
+        /// el receptor de SMS. Null fuera de Android; las pruebas ponen un doble.
+        /// </summary>
+        public static Action<string, string>? WriteNative { get; set; }
+#if ANDROID
+            = Platforms.Android.NativePreferences.WriteDestinations;
+#endif
 
         /// <summary>Que le llega a este destino, en una frase para la lista y para su pantalla.</summary>
         public static string Describe(ForwardDestination destination, ILocalizationService localization)

@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.ApplicationModel;
@@ -20,7 +20,10 @@ public sealed class FakeMessageStore : IMessageStore
 {
     public bool IsSupported { get; set; } = true;
     public bool IsDefaultSmsApp { get; set; } = true;
-    public bool CanBeDefault { get; set; } = true;
+    private bool _canBeDefault = true;
+    public bool CanBeDefault { get => CanBeDefaultThrows ? throw new InvalidOperationException("sin RoleManager") : _canBeDefault; set => _canBeDefault = value; }
+    public bool CanBeDefaultThrows { get; set; }
+    public Exception? MarkReadThrows { get; set; }
     public List<SmsMessageItem> Inbox { get; } = new();
     public List<SmsMessageItem> Sent { get; } = new();
     public List<(string To, string Body)> SentNow { get; } = new();
@@ -48,7 +51,7 @@ public sealed class FakeMessageStore : IMessageStore
         return Task.FromResult(ok);
     }
 
-    public Task<bool> MarkReadAsync(SmsMessageItem message) => Throws is null ? Task.FromResult(true) : throw Throws;
+    public Task<bool> MarkReadAsync(SmsMessageItem message) => (Throws ?? MarkReadThrows) is { } ex ? throw ex : Task.FromResult(true);
 
     public Task<bool> SendAsync(string address, string body)
     {
@@ -147,6 +150,8 @@ public sealed class AppHarness : IDisposable
         FileSystem.AppDataDirectory = _folder;
         Preferences.Reset();
         DestinationStore.Items.Clear();
+        DestinationStore.WriteNative = null;
+        SmsPermissions.Device = null;
         Localization.SetLanguage(language);
         Logging = new LoggingService();
 

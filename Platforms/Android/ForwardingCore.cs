@@ -11,118 +11,42 @@ namespace SMSForwarder.Platforms.Android
     /// Nucleo de reenvio compartido por los dos caminos de entrada de SMS:
     ///  - <see cref="SmsReceiver"/> (broadcast SMS_RECEIVED) cuando la app NO es la de SMS por defecto.
     ///  - <see cref="SmsDeliverReceiver"/> (broadcast SMS_DELIVER) cuando SI es la app por defecto.
-    /// Contiene la deteccion de duplicados/bucles y el envio. Una sola fuente de verdad.
+    /// La orquestacion (duplicados, destinos, reglas, registro) vive en <see cref="ForwardingService"/>,
+    /// con sus pruebas; aqui solo quedan las preferencias nativas y el SmsManager.
     /// </summary>
     public static class ForwardingCore
     {
-        private static readonly DuplicateFilter Duplicates = new(TimeSpan.FromSeconds(5));
+        public static void Forward(Context context, string sender, string messageBody) =>
+            ForwardingService.Forward(new Port(context), sender, messageBody, DateTime.Now);
 
-        public static void Forward(Context context, string sender, string messageBody)
+        private sealed class Port(Context context) : IForwardingPort
         {
-            // Evita reenvios duplicados en un corto periodo de tiempo (multipart, doble broadcast, etc.)
-            if (Duplicates.IsDuplicate(sender, messageBody, DateTime.Now))
+            public bool TryReadDestinations(out string? destinationsJson, out string? phonesJson)
             {
-                SafeLog("Mensaje duplicado detectado, no se reenvia.");
-                return;
+                var prefs = context.GetSharedPreferences($"{context.PackageName}_preferences", FileCreationMode.Private);
+                destinationsJson = prefs?.GetString(ForwardDestinations.DestinationsKey, null);
+                phonesJson = prefs?.GetString(ForwardDestinations.PhonesKey, null);
+                return prefs != null;
             }
 
-            try
-            {
-                if (string.IsNullOrEmpty(messageBody))
-                {
-                    SafeLog("Mensaje vacio, no se reenvia");
-                    return;
-                }
-
-                var packageName = context.PackageName;
-                var prefsName = $"{packageName}_preferences";
-                var prefs = context.GetSharedPreferences(prefsName, FileCreationMode.Private);
-                if (prefs == null)
-                {
-                    SafeLog("Error: No se pudo acceder a las preferencias");
-                    return;
-                }
-
-                // Los destinos completos (con sus filtros); si solo hay el formato viejo, se leen los numeros.
-                var destinations = ForwardDestinations.Parse(
-                    prefs.GetString(ForwardDestinations.DestinationsKey, null),
-                    prefs.GetString(ForwardDestinations.PhonesKey, null));
-
-                // Quien recibe el mensaje, bucles incluidos, lo decide ForwardingRules (codigo puro, con pruebas).
-                var (decision, targets) = ForwardingRules.Decide(destinations, sender, messageBody);
-                if (decision != ForwardDecision.Forward)
-                {
-                    SafeLog($"No se reenvia: {decision} ({destinations.Count} destinos configurados, remitente {sender}).");
-                    return;
-                }
-                SafeLog($"Procesando reenvio a {targets.Count} de {destinations.Count} numeros");
-
-                var forwardedMessage = ForwardingRules.BuildMessage(sender, messageBody);
-
-                var successCount = 0;
-                var errorCount = 0;
-                foreach (var phone in targets.Select(d => d.Phone))
-                {
-                    try
-                    {
-                        SendSms(phone, forwardedMessage);
-                        successCount++;
-                    }
-                    catch (Exception ex)
-                    {
-                        errorCount++;
-                        SafeLog($"Error enviando a {phone}: {ex.Message}");
-                    }
-                }
-                SafeLog($"Reenvio completado - Exitos: {successCount}, Errores: {errorCount}");
-            }
-            catch (Exception ex)
-            {
-                SafeLog($"Error general en Forward: {ex.Message}");
-            }
+            public void Send(string phone, string message) =>
+                SmsSending.SendForward(Transport.Open, phone, message, ForwardingService.SafeLog);
         }
 
-        private static void SendSms(string phoneNumber, string message)
+        /// <summary>SmsManager, con un aviso SMS_SENT por cada SMS que sale.</summary>
+        private sealed class Transport(AndroidSmsManager sms) : IForwardTransport
         {
 #pragma warning disable CS0618
-            using var smsManager = AndroidSmsManager.Default;
+            public static IForwardTransport? Open() => AndroidSmsManager.Default is { } sms ? new Transport(sms) : null;
 #pragma warning restore CS0618
-            if (smsManager == null)
-            {
-                SafeLog("No se pudo obtener el SmsManager");
-                return;
-            }
+            public void SendText(string phone, string message) => sms.SendTextMessage(phone, null, message, SentIntent(0), null);
+            public IList<string>? Divide(string message) => sms.DivideMessage(message);
+            public void SendParts(string phone, IList<string> parts) =>
+                sms.SendMultipartTextMessage(phone, null, parts, Enumerable.Range(0, parts.Count).Select(i => SentIntent(i)!).ToList(), null);
+            public void Dispose() => sms.Dispose();
 
-            var sentIntent = PendingIntent.GetBroadcast(
-                Application.Context, 0, new Intent("SMS_SENT"),
-                PendingIntentFlags.OneShot | PendingIntentFlags.Immutable);
-
-            if (message.Length > 160)
-            {
-                var parts = smsManager.DivideMessage(message);
-                if (parts != null && parts.Count > 0)
-                {
-                    var sentIntents = new List<PendingIntent>();
-                    for (int i = 0; i < parts.Count; i++)
-                    {
-                        sentIntents.Add(PendingIntent.GetBroadcast(
-                            Application.Context, i, new Intent("SMS_SENT"),
-                            PendingIntentFlags.OneShot | PendingIntentFlags.Immutable)!);
-                    }
-                    smsManager.SendMultipartTextMessage(phoneNumber, null, parts, sentIntents, null);
-                }
-            }
-            else
-            {
-                smsManager.SendTextMessage(phoneNumber, null, message, sentIntent, null);
-            }
-            SafeLog($"SMS enviado a {phoneNumber}");
-        }
-
-        private static void SafeLog(string message)
-        {
-            try { System.Diagnostics.Debug.WriteLine($"[Forwarding] {DateTime.Now:HH:mm:ss}: {message}"); }
-            catch { }
+            private static PendingIntent? SentIntent(int requestCode) => PendingIntent.GetBroadcast(
+                Application.Context, requestCode, new Intent("SMS_SENT"), PendingIntentFlags.OneShot | PendingIntentFlags.Immutable);
         }
     }
 }

@@ -1,59 +1,39 @@
 using Android.App;
 using Android.Content;
 using Android.OS;
+using SMSForwarder.Services;
 
 namespace SMSForwarder.Platforms.Android
 {
     /// <summary>
-    /// Publica una notificacion local cuando llega un SMS nuevo (tanto si la app es la de SMS por
-    /// defecto -SMS_DELIVER- como si no lo es -SMS_RECEIVED-). Requiere POST_NOTIFICATIONS en
-    /// Android 13+; si el usuario no lo concede, simplemente no se muestra (no falla).
+    /// Publica una notificacion local cuando llega un SMS nuevo. Canal, titulo, ids y errores se
+    /// deciden en <see cref="IncomingNotice"/>; aqui solo quedan las llamadas a Android.
     /// </summary>
     public static class Notifier
     {
-        private const string ChannelId = "sms_incoming";
-        private const string ChannelName = "SMS recibidos";
-        private static int _next = 2000;
+        public static void NotifyIncoming(Context context, string sender, string body) =>
+            IncomingNotice.Show(() => Port.Open(context), sender, body);
 
-        public static void NotifyIncoming(Context context, string sender, string body)
+        private sealed class Port(Context context, NotificationManager nm) : INotificationPort
         {
-            try
+            public static INotificationPort? Open(Context context) =>
+                context.GetSystemService(Context.NotificationService) is NotificationManager nm ? new Port(context, nm) : null;
+
+            public void EnsureChannel(string id, string name, string description)
             {
-                var nm = (NotificationManager?)context.GetSystemService(Context.NotificationService);
-                if (nm == null) return;
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.O && nm.GetNotificationChannel(id) == null)
+                    nm.CreateNotificationChannel(new NotificationChannel(id, name, NotificationImportance.High) { Description = description });
+            }
 
-                if (Build.VERSION.SdkInt >= BuildVersionCodes.O && nm.GetNotificationChannel(ChannelId) == null)
-                {
-                    var ch = new NotificationChannel(ChannelId, ChannelName, NotificationImportance.High)
-                    {
-                        Description = "Avisos de nuevos SMS recibidos"
-                    };
-                    nm.CreateNotificationChannel(ch);
-                }
+            public void Post(int id, string channelId, string title, string body)
+            {
+                var launch = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName!);
+                launch?.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+                var pi = launch == null ? null : PendingIntent.GetActivity(context, 0, launch, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 
-                var launch = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName);
-                PendingIntent? pi = null;
-                if (launch != null)
-                {
-                    launch.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
-                    pi = PendingIntent.GetActivity(context, 0, launch,
-                        PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
-                }
-
-                var title = string.IsNullOrWhiteSpace(sender) ? "Nuevo SMS" : sender;
-
-                Notification.Builder b;
-                if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
-                {
-                    b = new Notification.Builder(context, ChannelId);
-                }
-                else
-                {
 #pragma warning disable CS0618
-                    b = new Notification.Builder(context);
+                var b = Build.VERSION.SdkInt >= BuildVersionCodes.O ? new Notification.Builder(context, channelId) : new Notification.Builder(context);
 #pragma warning restore CS0618
-                }
-
                 b.SetContentTitle(title)
                  .SetContentText(body)
                  .SetSmallIcon(context.ApplicationInfo!.Icon)
@@ -61,11 +41,7 @@ namespace SMSForwarder.Platforms.Android
                  .SetStyle(new Notification.BigTextStyle().BigText(body));
                 if (pi != null) b.SetContentIntent(pi);
 
-                nm.Notify(_next++, b.Build());
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[Notifier] {ex.Message}");
+                nm.Notify(id, b.Build());
             }
         }
     }

@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Content;
 using Android.Runtime;
+using SMSForwarder.Services;
 using AndroidTelephony = Android.Provider.Telephony;
 
 namespace SMSForwarder.Platforms.Android
@@ -10,6 +11,7 @@ namespace SMSForwarder.Platforms.Android
     /// Es uno de los 4 componentes obligatorios para poder ser la app predeterminada.
     /// Como app por defecto somos responsables de PERSISTIR el mensaje en el proveedor
     /// del sistema (buzon de entrada) para que el usuario no lo pierda, ademas de reenviarlo.
+    /// Los pasos (guardar, avisar, reenviar, cada uno por su lado) viven en <see cref="IncomingSms"/>.
     /// </summary>
     [Register("com.socratic.smsforwarder.SmsDeliverReceiver")]
     [BroadcastReceiver(
@@ -31,28 +33,13 @@ namespace SMSForwarder.Platforms.Android
                 var msgs = AndroidTelephony.Sms.Intents.GetMessagesFromIntent(intent);
                 if (msgs == null || msgs.Length == 0) return;
 
-                var sender = msgs[0]?.OriginatingAddress ?? "Desconocido";
-                var body = new System.Text.StringBuilder();
-                long ts = 0;
-                foreach (var m in msgs)
-                {
-                    if (m == null) continue;
-                    body.Append(m.MessageBody ?? "");
-                    if (ts == 0) ts = m.TimestampMillis;
-                }
-                var text = body.ToString();
+                var parts = msgs.Select(m => m == null ? (SmsPart?)null : new SmsPart(m.OriginatingAddress, m.MessageBody, m.TimestampMillis)).ToList();
+                var (sender, text, ts) = IncomingSms.FromDelivered(parts);
 
-                // 1) Persistir en el buzon del sistema (somos la app por defecto).
-                try { MessageStore.PersistInbox(context, sender, text, ts); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SmsDeliver] persist: {ex.Message}"); }
-
-                // 2) Notificar al usuario del SMS entrante.
-                try { Notifier.NotifyIncoming(context, sender, text); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SmsDeliver] notify: {ex.Message}"); }
-
-                // 3) Reenviar segun la configuracion del usuario.
-                try { ForwardingCore.Forward(context, sender, text); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[SmsDeliver] forward: {ex.Message}"); }
+                IncomingSms.Handle("SmsDeliver", sender, text, ts,
+                    persist: (s, b, t) => MessageStore.PersistInbox(context, s, b, t),
+                    notify: (s, b) => Notifier.NotifyIncoming(context, s, b),
+                    forward: (s, b) => ForwardingCore.Forward(context, s, b));
             }
             catch (Exception ex)
             {

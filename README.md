@@ -128,13 +128,14 @@ SMSForwarder/
 
 ### Pruebas
 
-**135 pruebas** (xUnit), todas pasan · cobertura del código probado **92,8 %** de líneas · sobre
-toda la app **72,4 %** (2000 de 2763 líneas) · el banco tarda **~4 s** (≈ 15 s con la cobertura).
-Medido el 2026-10-02. Antes (2026-09-30): 90 pruebas, 16,9 % de toda la app con el recuento anterior.
+**266 pruebas** (xUnit), todas pasan · cobertura del código probado **99,6 %** de líneas · sobre
+toda la app **90,3 %** (2711 de 3002 líneas ejecutables) · el banco tarda **~5 s** (≈ 12 s con la
+cobertura). Medido el 2026-11-25. Antes (2026-11-16, misma medida): 152 pruebas, 68,7 % (2063 de 3003).
 
 ```powershell
 dotnet test SMSForwarder.Tests                 # solo las pruebas
 pwsh SMSForwarder.Tests/cobertura.ps1          # pruebas + las dos coberturas + tiempo
+pwsh SMSForwarder.Tests/cobertura.ps1 -Detalle # y las cifras de cada fichero
 ```
 
 Además de la lógica (filtros por número y por palabra, comparación de números, formato y recorte
@@ -147,13 +148,21 @@ de y el atrás del menú. Lo que pedirían al dispositivo pasa por `Services/App
 la agenda de Android, por dobles de `IMessageStore` e `IContactPicker`. Sin red, sin SMS y sin
 dispositivo.
 
-Cómo se cuenta «toda la app» (desde el 2026-10-01): de cada fichero C# que el banco compila, sus
-líneas ejecutables según coverlet, más las de sus bloques `#if ANDROID` como no cubiertas; de los
-que no compila (`Platforms/Android`), todas sus líneas de código como no cubiertas. Queda sin cubrir
-el código de Android: buzón del sistema (`MessageStore`, 155 líneas), permisos (`SmsPermissions`,
-129), `MainActivity` (102), reenvío en segundo plano y receptores de SMS (`ForwardingCore`,
-`SMSReceiver`, `SmsDeliverReceiver`, `HeadlessSmsSendService`, `ComposeSmsActivity`…). No llega al
-90 % de la constitución (General §8.6); el plan está en el fichero de tareas de la app.
+Lo que hacía el código de Android y no dependía de él está en `Services/` con sus pruebas: el
+reenvío entero (`ForwardingService`: duplicados, destinos, reglas, un número que falla no para a
+los demás), juntar los trozos de un SMS y guardar/avisar/reenviar (`IncomingSms`), el proveedor de
+SMS (`SmsProvider`: filas, fechas, borrar, leído, envío en partes), el rol de app predeterminada
+(`DefaultSmsRole`), el orden del arranque (`StartupFlow`), la redacción que llega de otras apps y
+la respuesta rápida (`ComposeRequest`), el selector de contactos (`ContactPickerFlow`), el aviso
+de SMS nuevo (`IncomingNotice`) y los ajustes de inicio automático y batería de cada fabricante
+(`SmsPermissions`). En `Platforms/Android` solo quedan las llamadas a Android (SmsManager,
+ContentResolver, RoleManager, Intent, notificaciones), detrás de interfaces pequeñas.
+
+Cómo se cuenta «toda la app» (General §8.6, desde el 2026-11-25): solo código ejecutable, con el
+script común `Mobile/Shared/cobertura-app.py`; lo que el banco no compila (`Platforms/Android` y los
+bloques `#if ANDROID`) se estima con las mismas reglas y cuenta como no cubierto, y
+`_RECUPERADO_DEL_DLL` (código descompilado que la app no compila) queda fuera. Lo que queda sin
+cubrir (≈ 290 líneas) es casi todo esas llamadas a Android, que solo se prueban en el dispositivo.
 
 ## 🔒 Seguridad y Privacidad
 
