@@ -16,8 +16,8 @@
     <ApplicationId>com.socratic.smsforwarder</ApplicationId>
 
     <!-- Versions -->
-    <ApplicationDisplayVersion>2026.11.16.1</ApplicationDisplayVersion>
-    <ApplicationVersion>2026111601</ApplicationVersion>
+    <ApplicationDisplayVersion>2026.12.06.00</ApplicationDisplayVersion>
+    <ApplicationVersion>2026120600</ApplicationVersion>
     
     <!-- Accept Android SDK Licenses -->
     <AcceptAndroidSDKLicenses>true</AcceptAndroidSDKLicenses>

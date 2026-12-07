@@ -128,9 +128,10 @@ SMSForwarder/
 
 ### Pruebas
 
-**266 pruebas** (xUnit), todas pasan · cobertura del código probado **99,6 %** de líneas · sobre
-toda la app **90,3 %** (2711 de 3002 líneas ejecutables) · el banco tarda **~5 s** (≈ 12 s con la
-cobertura). Medido el 2026-11-25. Antes (2026-11-16, misma medida): 152 pruebas, 68,7 % (2063 de 3003).
+**270 pruebas** (xUnit), todas pasan · cobertura del código probado **99,6 %** de líneas · sobre
+toda la app **90,8 %** (2726 de 3003 líneas ejecutables) · el banco tarda **~6 s** (≈ 11 s con la
+cobertura). Medido el 2026-12-06. Antes: 266 pruebas y 90,3 % (2026-11-25); 152 pruebas y 68,7 %
+(2026-11-16).
 
 ```powershell
 dotnet test SMSForwarder.Tests                 # solo las pruebas

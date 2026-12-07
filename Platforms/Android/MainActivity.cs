@@ -14,9 +14,6 @@ namespace SMSForwarder
           ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density, ScreenOrientation = ScreenOrientation.Portrait)]
     public class MainActivity : MauiAppCompatActivity
     {
-        private SmsReceiver smsReceiver;
-        private IntentFilter intentFilter_SMS_RECEIVED;
-
         protected override async void OnCreate(Bundle savedInstanceState)
         {
             base.OnCreate(savedInstanceState);
@@ -25,14 +22,8 @@ namespace SMSForwarder
 
             ApplySystemBarInsets();
 
-            // Inicializar componentes básicos primero
-            intentFilter_SMS_RECEIVED = new IntentFilter("android.provider.Telephony.SMS_RECEIVED")
-            {
-                Priority = (int)IntentFilterPriority.HighPriority
-            };
-            smsReceiver = new SmsReceiver();
-
-            // Rol de SMS, notificaciones, permisos de SMS y receptor, en ese orden (StartupFlow).
+            // Rol de SMS, notificaciones y permisos de SMS, en ese orden (StartupFlow). El receptor de
+            // SMS_RECEIVED es el del manifiesto: registrar otro aqui daba dos avisos por SMS.
             await StartupFlow.RunAsync(new StartupHost(this));
         }
 
@@ -46,7 +37,6 @@ namespace SMSForwarder
             public Task RequestNotificationsAsync() => Permissions.RequestAsync<Permissions.PostNotifications>();
             public Task<PermissionStatus> RequestReceiveSmsAsync() => Permissions.RequestAsync<SmsPermissions.ReceiveSms>();
             public Task<PermissionStatus> RequestSendSmsAsync() => Permissions.RequestAsync<SmsPermissions.SendSms>();
-            public void RegisterSmsReceiver() => activity.RegisterReceiver(activity.smsReceiver, activity.intentFilter_SMS_RECEIVED);
         }
 
         protected override void OnResume()
@@ -67,18 +57,6 @@ namespace SMSForwarder
 
             // Resultado de la peticion de "app de SMS por defecto" (ver MessageStore).
             MessageStore.HandleActivityResult(requestCode, this);
-        }
-
-        protected override void OnDestroy()
-        {
-            base.OnDestroy();
-
-            // Desregistrar el receptor de SMS
-            if (smsReceiver != null)
-            {
-                UnregisterReceiver(smsReceiver);
-                Console.WriteLine("SmsReceiver desregistrado correctamente.");
-            }
         }
 
         // Sin OnBackPressed a proposito (Mobile 7): si la actividad se queda el boton de atras, el

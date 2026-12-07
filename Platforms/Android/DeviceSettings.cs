@@ -24,8 +24,21 @@ namespace SMSForwarder.Platforms.Android
         public void OpenAppDetails() =>
             Start(new Intent(global::Android.Provider.Settings.ActionApplicationDetailsSettings, PackageUri()));
 
-        public void OpenIgnoreBatteryOptimizations() =>
-            Start(new Intent(global::Android.Provider.Settings.ActionRequestIgnoreBatteryOptimizations, PackageUri()));
+        // La lista de optimizacion de bateria, no la peticion directa (ACTION_REQUEST_IGNORE_...):
+        // esa exige declarar REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, que Play restringe, y sin ella
+        // Ajustes se cierra al momento y no se ve nada (visto en un Vivo con Android 16, 2026-12-06).
+        // Si el fabricante no tiene la lista, la ficha de la aplicacion.
+        public void OpenIgnoreBatteryOptimizations()
+        {
+            try
+            {
+                Start(new Intent(global::Android.Provider.Settings.ActionIgnoreBatteryOptimizationSettings));
+            }
+            catch (ActivityNotFoundException)
+            {
+                OpenAppDetails();
+            }
+        }
 
         public Task<PermissionStatus> CheckSmsAsync() => AppPlatform.CheckStatusAsync<Permissions.Sms>();
 

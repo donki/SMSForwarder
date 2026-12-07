@@ -5,9 +5,33 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere al [Versionado Semántico](https://semver.org/lang/es/).
 
-## Sin publicar
+## [2026.12.06.00] - 2026-12-06
+
+### 🐛 Corregido
+- **Dos avisos iguales por SMS sin ser la app predeterminada** (ids 2000 y 2001, con la app
+  abierta). Causa: el receptor de `SMS_RECEIVED` estaba en el manifiesto y, además, la actividad
+  registraba otro igual al conceder los permisos; los dos veían el mismo SMS y el filtro de
+  duplicados solo estaba en el reenvío. Fuera el registro de la actividad (el del manifiesto basta) y
+  el SMS repetido en 5 s ya no avisa ni se reenvía (`IncomingSms.OnReceived`).
+- **El buzón no cargaba tras rechazar el rol** hasta pulsar Actualizar: se abría a la vez que el
+  arranque, pedía su permiso mientras salían los diálogos de notificaciones y SMS, se quedaba sin él
+  y enseñaba «No messages». Ahora recarga en cuanto el arranque consigue los permisos
+  (`StartupFlow.SmsPermissionsGranted`), y una carga pedida mientras otra está en curso se hace al
+  acabar esa (antes se perdía).
+- **Con la letra grande, un número de 12 cifras con prefijo se partía en dos líneas** en las
+  tarjetas del buzón (la última cifra bajaba sola): compartía fila con la fecha. Ahora el remitente
+  va solo en su fila, a todo el ancho, y la fecha junto al texto del mensaje.
+- **Diagnósticos › Batería › Sí no abría nada.** Pedía directamente que la app dejara de
+  optimizarse (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), lo que exige el permiso
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, que Play restringe y la app no declara: sin él, Ajustes se
+  cierra al instante. Ahora abre la lista de optimización de batería del sistema (o la ficha de la
+  app si el fabricante no la tiene). Visto en un Vivo con Android 16.
 
 ### 🧪 Pruebas
+- 270 pruebas (antes 266); cobertura de toda la app **90,8 %** (2726 de 3003 líneas ejecutables).
+
+
+### 🧪 Pruebas (cobertura, en el repo desde el 2026-11-25)
 - **Cobertura de toda la app del 68,7 al 90,3 %** (2711 de 3002 líneas ejecutables, medida común
   de la constitución General §8.6) con **266 pruebas** (antes 152). Lo que hacía el código de
   Android sin depender de él pasa a `Services/` con sus pruebas: el reenvío (duplicados, destinos,

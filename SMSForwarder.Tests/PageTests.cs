@@ -245,6 +245,67 @@ public sealed class MessagesPageTests : IDisposable
     }
 
     [Fact]
+    public void TheSender_HasItsOwnRow_SoA12DigitNumberIsNotSplit()
+    {
+        // 2026-11-27, Xiaomi con la letra al 145 %: «+3460011122» y el «2» en la linea de abajo,
+        // porque el numero compartia fila con la fecha. Ahora va solo, a todo el ancho de la tarjeta.
+        var page = new MessagesPage(_h.Store, _h.Localization);
+        var list = Ui.Field<CollectionView>(page, "MessagesList");
+        var card = (View)list.ItemTemplate.CreateContent();
+        var labels = card.GetVisualTreeDescendants().OfType<Label>().ToList();
+        var address = labels.Single(l => l.AutomationId == "AddressLabel");
+        var date = labels.Single(l => l.AutomationId == "DateLabel");
+        Assert.IsType<VerticalStackLayout>(address.Parent);
+        Assert.NotSame(address.Parent, date.Parent);
+        Assert.Equal(LineBreakMode.CharacterWrap, address.LineBreakMode);   // un remitente largo de letras si puede partirse
+    }
+
+    [Fact]
+    public async Task WhenStartupGetsThePermission_TheInboxReloads_WithoutRefresh()
+    {
+        // 2026-11-27, Xiaomi: rechazado el rol, el buzon pedia su permiso a la vez que el arranque,
+        // se quedaba sin el y enseñaba «No messages» hasta pulsar Actualizar.
+        _h.Store.Inbox.AddRange([Sms(1), Sms(2)]);
+        _h.Permissions[typeof(Permissions.Sms)] = PermissionStatus.Denied;
+        var page = await OpenAsync();
+        Assert.Empty(Messages(page));
+
+        _h.Permissions.Clear();
+        Assert.True(await StartupFlow.RunAsync(new FakeStartupHost { CanBeDefault = false }, _ => { }));
+        await Ui.Until(() => Messages(page).Count == 2);
+
+        // Fuera de la pantalla ya no escucha.
+        Ui.Call(page, "OnDisappearing");
+        _h.Store.Inbox.Add(Sms(3));
+        Assert.True(await StartupFlow.RunAsync(new FakeStartupHost { CanBeDefault = false }, _ => { }));
+        await Task.Delay(50);
+        Assert.Equal(2, Messages(page).Count);
+    }
+
+    [Fact]
+    public async Task ALoadAskedWhileLoading_RunsAgainAtTheEnd()
+    {
+        _h.Store.Inbox.Add(Sms(1));
+        var gate = new TaskCompletionSource<PermissionStatus>();
+        AppPlatform.CheckPermission = _ => gate.Task;
+        var page = new MessagesPage(_h.Store, _h.Localization);
+        Ui.Call(page, "OnAppearing");   // se queda esperando el permiso
+        await Task.Delay(20);
+
+        _h.Store.Inbox.Add(Sms(2));
+        Assert.True(await StartupFlow.RunAsync(new FakeStartupHost { CanBeDefault = false }, _ => { }));
+        Assert.Empty(Messages(page));
+
+        // La primera carga acaba sin permiso (lo que vio al empezar) y la pedida mientras tanto se
+        // hace despues, ya con el permiso.
+        _h.Permissions[typeof(Permissions.Sms)] = PermissionStatus.Denied;
+        AppPlatform.CheckPermission = _ => Task.FromResult(PermissionStatus.Granted);
+        gate.SetResult(PermissionStatus.Denied);
+        await Ui.Until(() => Messages(page).Count == 2);
+        Ui.Call(page, "OnDisappearing");
+    }
+
+    [Fact]
     public async Task WithoutPermission_TheListIsEmpty_AndErrorsAreShown()
     {
         _h.Store.Inbox.Add(Sms(1));

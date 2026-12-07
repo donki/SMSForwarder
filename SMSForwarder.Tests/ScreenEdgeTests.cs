@@ -432,6 +432,30 @@ public class ReceiverFlowTests
     }
 
     [Fact]
+    public void El_mismo_SMS_dos_veces_da_un_solo_aviso_y_un_solo_reenvio()
+    {
+        // 2026-11-27, Xiaomi sin ser la predeterminada y con la app abierta: dos avisos iguales (ids
+        // 2000 y 2001), porque el receptor del manifiesto y el que registraba la actividad veian el
+        // mismo SMS y el filtro de duplicados solo estaba en el reenvio.
+        var calls = new List<string>();
+        var log = new List<string>();
+        var duplicates = new DuplicateFilter(TimeSpan.FromSeconds(5));
+        var now = new DateTime(2026, 12, 6, 10, 0, 0, DateTimeKind.Utc);
+        void Receive(string body, DateTime at) => IncomingSms.OnReceived(() => false, () => [new SmsPart("600111222", body)],
+            (s, b) => calls.Add($"notify {b}"), (s, b) => calls.Add($"forward {b}"), log.Add, duplicates, () => at);
+
+        Receive("hola", now);
+        Receive("hola", now.AddMilliseconds(30));
+        Assert.Equal(["notify hola", "forward hola"], calls);
+        Assert.Equal("[SmsReceiver] Mensaje repetido: ni aviso ni reenvio.", Assert.Single(log));
+
+        // Otro texto, o el mismo pasado el margen, si cuentan.
+        Receive("adios", now.AddSeconds(1));
+        Receive("hola", now.AddSeconds(10));
+        Assert.Equal(["notify hola", "forward hola", "notify adios", "forward adios", "notify hola", "forward hola"], calls);
+    }
+
+    [Fact]
     public void Sin_pdu_o_con_error_no_reenvia_y_no_sale_del_receptor()
     {
         var calls = 0;

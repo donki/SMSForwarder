@@ -17,6 +17,7 @@ namespace SMSForwarder.Pages
         private readonly ObservableCollection<SmsMessageItem> _messages = new();
         private bool _showingInbox = true;
         private bool _loading;
+        private bool _reloadPending;
         private bool _isSelecting;
 
         public MessagesPage(IMessageStore store, ILocalizationService localization)
@@ -54,9 +55,22 @@ namespace SMSForwarder.Pages
         protected override async void OnAppearing()
         {
             base.OnAppearing();
+            // El buzon se abre a la vez que el arranque (StartupFlow): si su permiso no se concedio
+            // porque salian los dialogos del arranque, recarga cuando el arranque los consigue.
+            StartupFlow.SmsPermissionsGranted -= OnSmsPermissionsGranted;
+            StartupFlow.SmsPermissionsGranted += OnSmsPermissionsGranted;
             UpdateDefaultAppBanner();
             await LoadAsync();
         }
+
+        protected override void OnDisappearing()
+        {
+            base.OnDisappearing();
+            StartupFlow.SmsPermissionsGranted -= OnSmsPermissionsGranted;
+        }
+
+        private void OnSmsPermissionsGranted() =>
+            AppPlatform.BeginInvokeOnMainThread(async () => await LoadAsync());
 
         /// <summary>
         /// Sale del modo de seleccion multiple. Lo llama el <c>AppShell</c> cuando se pulsa atras:
@@ -68,8 +82,31 @@ namespace SMSForwarder.Pages
 
         private async Task LoadAsync()
         {
-            if (_loading) return;
+            // Si ya esta cargando (esperando su permiso, por ejemplo), se repite al acabar: la carga
+            // en curso puede haber visto el permiso sin conceder.
+            if (_loading)
+            {
+                _reloadPending = true;
+                return;
+            }
             _loading = true;
+            try
+            {
+                do
+                {
+                    _reloadPending = false;
+                    await LoadOnceAsync();
+                }
+                while (_reloadPending);
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
+
+        private async Task LoadOnceAsync()
+        {
             try
             {
                 if (!await EnsureSmsPermissionAsync())
@@ -94,10 +131,6 @@ namespace SMSForwarder.Pages
                     _localization.GetString("common.error"),
                     $"{_localization.GetString("messages.load_error")}: {ex.Message}",
                     _localization.GetString("common.ok"));
-            }
-            finally
-            {
-                _loading = false;
             }
         }
 

@@ -642,22 +642,49 @@ internal sealed class FakeStartupHost : IStartupHost
     public Task RequestNotificationsAsync() { Step("notifications"); return Task.CompletedTask; }
     public Task<PermissionStatus> RequestReceiveSmsAsync() { Step("receive"); return Task.FromResult(Receive); }
     public Task<PermissionStatus> RequestSendSmsAsync() { Step("send"); return Task.FromResult(Send); }
-    public void RegisterSmsReceiver() => Step("register");
 }
 
 public class StartupFlowTests
 {
     [Fact]
-    public async Task Primero_el_rol_luego_notificaciones_luego_sms_y_el_receptor()
+    public async Task Primero_el_rol_luego_notificaciones_luego_sms_y_avisa_al_buzon()
     {
         var host = new FakeStartupHost();
         var log = new List<string>();
+        var granted = 0;
+        void OnGranted() => granted++;
+        StartupFlow.SmsPermissionsGranted += OnGranted;
+        try
+        {
+            Assert.True(await StartupFlow.RunAsync(host, log.Add));
+        }
+        finally
+        {
+            StartupFlow.SmsPermissionsGranted -= OnGranted;
+        }
 
-        Assert.True(await StartupFlow.RunAsync(host, log.Add));
-
-        Assert.Equal(["default", "notifications", "receive", "send", "register"], host.Calls);
+        // Sin registrar otro receptor: el del manifiesto basta (con dos, dos avisos por SMS).
+        Assert.Equal(["default", "notifications", "receive", "send"], host.Calls);
         Assert.True(DefaultRolePrompt.Done.IsCompleted);
-        Assert.Equal(["Todos los permisos fueron otorgados.", "SmsReceiver registrado correctamente."], log);
+        Assert.Equal(["Todos los permisos fueron otorgados."], log);
+        Assert.Equal(1, granted);
+    }
+
+    [Fact]
+    public async Task Si_quien_escucha_falla_el_arranque_sigue()
+    {
+        void Boom() => throw new InvalidOperationException("buzon roto");
+        var log = new List<string>();
+        StartupFlow.SmsPermissionsGranted += Boom;
+        try
+        {
+            Assert.True(await StartupFlow.RunAsync(new FakeStartupHost { CanBeDefault = false }, log.Add));
+        }
+        finally
+        {
+            StartupFlow.SmsPermissionsGranted -= Boom;
+        }
+        Assert.Contains("Error al avisar de los permisos concedidos: buzon roto", log);
     }
 
     [Fact]
@@ -665,30 +692,40 @@ public class StartupFlowTests
     {
         var host = new FakeStartupHost { CanBeDefault = false, SdkInt = 32 };
         await StartupFlow.RunAsync(host, _ => { });
-        Assert.Equal(["receive", "send", "register"], host.Calls);
+        Assert.Equal(["receive", "send"], host.Calls);
 
         host = new FakeStartupHost { IsDefault = true };
         await StartupFlow.RunAsync(host, _ => { });
-        Assert.Equal(["notifications", "receive", "send", "register"], host.Calls);
+        Assert.Equal(["notifications", "receive", "send"], host.Calls);
     }
 
     [Theory]
     [InlineData(PermissionStatus.Denied, PermissionStatus.Granted, "Permiso RECEIVE_SMS no otorgado.", "receive")]
     [InlineData(PermissionStatus.Granted, PermissionStatus.Denied, "Permiso SEND_SMS no otorgado.", "send")]
-    public async Task Sin_permiso_de_sms_no_se_registra_el_receptor(PermissionStatus receive, PermissionStatus send, string message, string last)
+    public async Task Sin_permiso_de_sms_no_se_avisa_al_buzon(PermissionStatus receive, PermissionStatus send, string message, string last)
     {
         var host = new FakeStartupHost { Receive = receive, Send = send };
         var log = new List<string>();
-        Assert.False(await StartupFlow.RunAsync(host, log.Add));
+        var granted = 0;
+        void OnGranted() => granted++;
+        StartupFlow.SmsPermissionsGranted += OnGranted;
+        try
+        {
+            Assert.False(await StartupFlow.RunAsync(host, log.Add));
+        }
+        finally
+        {
+            StartupFlow.SmsPermissionsGranted -= OnGranted;
+        }
         Assert.Equal(last, host.Calls[^1]);
-        Assert.Equal([message, "No se registró SmsReceiver por falta de permisos."], log);
+        Assert.Equal([message], log);
+        Assert.Equal(0, granted);
     }
 
     [Theory]
     [InlineData("default", "Error al pedir el rol de app de SMS por defecto: default roto", true)]
     [InlineData("notifications", "Permiso de notificaciones no concedido: notifications roto", true)]
     [InlineData("receive", "Error al solicitar permisos: receive roto", false)]
-    [InlineData("register", "Error al registrar SmsReceiver: register roto", true)]
     public async Task Un_paso_que_falla_no_para_los_demas(string failing, string message, bool granted)
     {
         var host = new FakeStartupHost { Throws = failing };
@@ -706,7 +743,7 @@ public class StartupFlowTests
         Console.SetOut(output);
         try { await StartupFlow.RunAsync(new FakeStartupHost { CanBeDefault = false }); }
         finally { Console.SetOut(previous); }
-        Assert.Contains("SmsReceiver registrado correctamente.", output.ToString());
+        Assert.Contains("Todos los permisos fueron otorgados.", output.ToString());
     }
 }
 

@@ -47,12 +47,19 @@ namespace SMSForwarder.Services
         }
 
         /// <summary>
+        /// El mismo SMS_RECEIVED visto dos veces (dos receptores, broadcast repetido): el segundo ni
+        /// avisa ni reenvia. Antes el filtro solo estaba en el reenvio y salian dos avisos iguales.
+        /// </summary>
+        private static readonly DuplicateFilter Received = new(TimeSpan.FromSeconds(5));
+
+        /// <summary>
         /// SMS_RECEIVED entero: si la app es la predeterminada no hace nada (SMS_DELIVER se encarga y
         /// asi no se reenvia dos veces); si no, lee los trozos (null: el broadcast no traia PDU),
-        /// avisa y reenvia. Nada de lo que falle sale del receptor.
+        /// descarta el repetido, avisa y reenvia. Nada de lo que falle sale del receptor.
         /// </summary>
         public static void OnReceived(Func<bool> isDefaultApp, Func<IReadOnlyList<SmsPart?>?> readParts,
-            Action<string, string> notify, Action<string, string> forward, Action<string>? log = null)
+            Action<string, string> notify, Action<string, string> forward, Action<string>? log = null,
+            DuplicateFilter? duplicates = null, Func<DateTime>? now = null)
         {
             log ??= message => System.Diagnostics.Debug.WriteLine(message);
             try
@@ -61,6 +68,11 @@ namespace SMSForwarder.Services
                 var parts = readParts();
                 if (parts == null || parts.Count == 0) return;
                 var (sender, body) = FromReceived(parts);
+                if ((duplicates ?? Received).IsDuplicate(sender, body, (now ?? (() => DateTime.UtcNow))()))
+                {
+                    log("[SmsReceiver] Mensaje repetido: ni aviso ni reenvio.");
+                    return;
+                }
                 Handle("SmsReceiver", sender, body, 0, persist: null, notify, forward, log);
             }
             catch (Exception ex)

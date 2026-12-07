@@ -10,20 +10,27 @@ namespace SMSForwarder.Services
         Task RequestNotificationsAsync();
         Task<PermissionStatus> RequestReceiveSmsAsync();
         Task<PermissionStatus> RequestSendSmsAsync();
-
-        /// <summary>Registra el receptor de SMS_RECEIVED de la actividad.</summary>
-        void RegisterSmsReceiver();
     }
 
     /// <summary>
     /// El orden de lo que se pide al abrir la app. Politica de Play para apps que son gestor por
     /// defecto: el dialogo de "app de SMS predeterminada" tiene que salir ANTES que cualquier permiso
     /// en tiempo de ejecucion (siendo la app por defecto, Android concede los de SMS sin preguntar).
-    /// Despues, el de notificaciones (Android 13+, no bloquea) y los de SMS; el receptor solo se
-    /// registra si se conceden. Un fallo en un paso no impide los siguientes.
+    /// Despues, el de notificaciones (Android 13+, no bloquea) y los de SMS. Un fallo en un paso no
+    /// impide los siguientes.
+    /// El receptor de SMS_RECEIVED es el del manifiesto (SmsReceiver) y basta: hasta la 2026.12.06
+    /// la actividad registraba otro igual al conceder los permisos y, con la app abierta y sin ser la
+    /// predeterminada, cada SMS daba dos avisos.
     /// </summary>
     public static class StartupFlow
     {
+        /// <summary>
+        /// Al acabar el arranque con los permisos de SMS concedidos. El buzon lo escucha: se abre a la
+        /// vez que el arranque y, si pidio su permiso mientras salian los dialogos del arranque, se
+        /// quedaba vacio hasta pulsar Actualizar (2026-11-27, tras rechazar el rol).
+        /// </summary>
+        public static event Action? SmsPermissionsGranted;
+
         public static async Task<bool> RunAsync(IStartupHost host, Action<string>? log = null)
         {
             log ??= Console.WriteLine;
@@ -55,19 +62,8 @@ namespace SMSForwarder.Services
             bool granted = await RequestSmsPermissionsAsync(host, log);
             if (granted)
             {
-                try
-                {
-                    host.RegisterSmsReceiver();
-                    log("SmsReceiver registrado correctamente.");
-                }
-                catch (Exception ex)
-                {
-                    log($"Error al registrar SmsReceiver: {ex.Message}");
-                }
-            }
-            else
-            {
-                log("No se registró SmsReceiver por falta de permisos.");
+                try { SmsPermissionsGranted?.Invoke(); }
+                catch (Exception ex) { log($"Error al avisar de los permisos concedidos: {ex.Message}"); }
             }
             return granted;
         }
