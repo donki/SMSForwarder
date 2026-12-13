@@ -5,6 +5,21 @@ Todos los cambios notables de este proyecto serán documentados en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/),
 y este proyecto adhiere al [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2026.12.13.00] - 2026-12-13
+
+### Cambiado
+- **Código DEX reducido con R8** (aviso de Google Play del 2026-12-10: más de 10 MB de DEX sin
+  optimizar, plazo 15-2-2027): `AndroidLinkTool=r8` en Release y reglas propias en
+  `Platforms/Android/proguard.cfg`. El DEX pasa de 14,9 MB a 8,63 MB.
+- **Pantalla en horizontal**: fuera el `ScreenOrientation.Portrait` de la actividad (aviso de Play
+  sobre orientación bloqueada en pantallas grandes).
+- **Sin atributos de barra de sistema obsoletos**: fuera `android:statusBarColor` de los estilos
+  (Android 15 los ignora con edge-to-edge).
+- El paquete lleva también 32 bits (`armeabi-v7a`), para los móviles con Android de 32 bits.
+
+Probada en un móvil real con Android 16, en vertical y horizontal (buzón, nuevo mensaje, menú,
+configuración, diagnósticos): sin cierres.
+
 ## [2026.12.06.00] - 2026-12-06
 
 ### 🐛 Corregido
